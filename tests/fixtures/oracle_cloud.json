@@ -1,0 +1,30 @@
+{
+  "items": [
+    {
+      "requisitionList": [
+        {
+          "Id": "2638",
+          "Title": "Junior Java Software Engineer",
+          "PostedDate": "2026-11-28",
+          "PrimaryLocation": "Ho Chi Minh, Viet Nam",
+          "PrimaryLocationCountry": "VN",
+          "WorkplaceTypeCode": "HYBRID",
+          "WorkplaceType": "Hybrid",
+          "ContractType": "Permanent",
+          "ShortDescriptionStr": "<p>Develop enterprise Java and Spring Boot services for European clients.</p>",
+          "secondaryLocations": []
+        },
+        {
+          "Id": "2640",
+          "Title": "Software Engineering Intern (.NET)",
+          "PostedDate": "2026-12-01",
+          "PrimaryLocation": "Ho Chi Minh, Viet Nam",
+          "PrimaryLocationCountry": "VN",
+          "WorkplaceTypeCode": "REMOTE",
+          "JobFamily": "Software Engineering",
+          "ShortDescriptionStr": ""
+        }
+      ]
+    }
+  ]
+}

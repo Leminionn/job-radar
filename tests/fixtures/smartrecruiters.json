@@ -1,0 +1,72 @@
+{
+  "offset": 0,
+  "limit": 100,
+  "totalFound": 2,
+  "content": [
+    {
+      "id": "744000164752264",
+      "name": "Software Engineer Intern (Java / Spring Boot)",
+      "uuid": "d5006316-c6aa-4f57-96ad-37b35ab1778b",
+      "refNumber": "REF297756L",
+      "company": {
+        "identifier": "BoschGroup",
+        "name": "Bosch Group"
+      },
+      "releasedDate": "2026-12-01T09:32:50.229Z",
+      "location": {
+        "city": "Ho Chi Minh",
+        "country": "vn",
+        "remote": false,
+        "hybrid": true,
+        "fullLocation": "Ho Chi Minh, , Vietnam"
+      },
+      "department": {
+        "label": "Engineering"
+      },
+      "function": {
+        "id": "information_technology",
+        "label": "Information Technology"
+      },
+      "experienceLevel": {
+        "id": "internship",
+        "label": "Internship"
+      },
+      "typeOfEmployment": {
+        "id": "internship",
+        "label": "Internship"
+      },
+      "jobAd": {
+        "sections": {
+          "jobDescription": {
+            "text": "<p>Join our backend engineering team in Ho Chi Minh City using Java and Spring Boot.</p>"
+          },
+          "qualifications": {
+            "text": "<p>Final-year student or fresh graduate; 0-1 years experience.</p>"
+          }
+        }
+      }
+    },
+    {
+      "id": "744000164752999",
+      "name": "Junior .NET Backend Developer",
+      "company": {
+        "identifier": "BoschGroup",
+        "name": "Bosch Group"
+      },
+      "releasedDate": "2026-11-30T08:00:00.000Z",
+      "location": {
+        "city": "Ho Chi Minh",
+        "region": "Ho Chi Minh",
+        "country": "vn",
+        "remote": true,
+        "hybrid": false
+      },
+      "department": {
+        "label": "Software Development"
+      },
+      "typeOfEmployment": {
+        "label": "Full-time"
+      }
+    }
+  ]
+}

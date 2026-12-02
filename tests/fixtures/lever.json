@@ -1,0 +1,11 @@
+[
+  {
+    "id": "lever-posting-1",
+    "text": "Python Intern",
+    "categories": {"location": "Remote - Vietnam", "commitment": "Internship"},
+    "hostedUrl": "https://jobs.lever.co/acme/posting-1",
+    "applyUrl": "https://jobs.lever.co/acme/posting-1/apply",
+    "createdAt": 1795860000000,
+    "descriptionPlain": "Use Python and Git."
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "total": 2,
+  "jobPostings": [
+    {
+      "title": "Associate Software Engineer (Java / React)",
+      "externalPath": "/job/Ho-Chi-Minh-City-Vietnam/Associate-Software-Engineer_JR122139",
+      "locationsText": "Ho Chi Minh City, Vietnam",
+      "postedOn": "Posted 2 Days Ago",
+      "bulletFields": [
+        "JR122139"
+      ]
+    },
+    {
+      "title": "Market Manager (Vietnam)",
+      "externalPath": "/job/Hanoi-Hanoi-Vietnam/Market-Manager--Vietnam-_R0148090",
+      "locationsText": "Hanoi, Hanoi, Vietnam",
+      "postedOn": "Posted 30+ Days Ago",
+      "bulletFields": [
+        "R0148090"
+      ]
+    }
+  ]
+}

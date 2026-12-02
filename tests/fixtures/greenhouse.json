@@ -1,0 +1,13 @@
+{
+  "jobs": [
+    {
+      "id": 12345,
+      "title": "Junior Backend Engineer",
+      "updated_at": "2026-11-28T10:00:00Z",
+      "location": {"name": "Ho Chi Minh City, Vietnam"},
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/12345",
+      "content": "<p>Build Python and SQL services.</p>"
+    }
+  ],
+  "meta": {"total": 1}
+}
