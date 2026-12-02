@@ -1,0 +1,124 @@
+name: Job Radar Daily
+
+on:
+  schedule:
+    - cron: "15 1,6,11 * * *"
+  workflow_dispatch:
+    inputs:
+      notify_mode:
+        description: "Telegram notification mode"
+        required: false
+        type: choice
+        options:
+          - on-new
+          - daily
+        default: on-new
+      with_jobspy:
+        description: "Include optional JobSpy sources (Indeed, LinkedIn, Google)"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: job-radar-daily-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  scan-and-notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Ho_Chi_Minh
+      JOB_RADAR_SOURCES_JSON: ${{ vars.JOB_RADAR_SOURCES_JSON }}
+      JOB_RADAR_PROFILE_JSON: ${{ vars.JOB_RADAR_PROFILE_JSON }}
+      JOB_RADAR_TELEGRAM_BOT_TOKEN: ${{ secrets.JOB_RADAR_TELEGRAM_BOT_TOKEN }}
+      JOB_RADAR_TELEGRAM_CHAT_ID: ${{ secrets.JOB_RADAR_TELEGRAM_CHAT_ID }}
+      JOB_RADAR_WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      PROFILE_PATH: ${{ vars.JOB_RADAR_PROFILE_JSON != '' && 'config/profile.local.json' || 'config/profile.example.json' }}
+      SOURCES_PATH: ${{ vars.JOB_RADAR_SOURCES_JSON != '' && 'config/sources.local.json' || 'config/sources.example.json' }}
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: "pip"
+          cache-dependency-path: "pyproject.toml"
+
+      - name: Install package and optional JobSpy plugin
+        run: python -m pip install --upgrade pip && pip install -e ".[jobspy]"
+
+      - name: Restore SQLite scan and notification state
+        uses: actions/cache/restore@v6
+        with:
+          path: data/job-radar.sqlite3
+          key: job-radar-state-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            job-radar-state-${{ runner.os }}-${{ github.ref_name }}-
+
+      - name: Prepare optional sources and profile overrides
+        env:
+          SOURCES_JSON: ${{ vars.JOB_RADAR_SOURCES_JSON }}
+          PROFILE_JSON: ${{ vars.JOB_RADAR_PROFILE_JSON }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          sources_text = os.environ.get("SOURCES_JSON", "").strip()
+          if sources_text:
+              sources = json.loads(sources_text)
+              if not isinstance(sources, dict):
+                  raise SystemExit("JOB_RADAR_SOURCES_JSON must be a JSON object.")
+              Path("config/sources.local.json").write_text(
+                  json.dumps(sources, ensure_ascii=False), encoding="utf-8"
+              )
+
+          profile_text = os.environ.get("PROFILE_JSON", "").strip()
+          if profile_text:
+              profile = json.loads(profile_text)
+              if not isinstance(profile, dict):
+                  raise SystemExit("JOB_RADAR_PROFILE_JSON must be a JSON object.")
+              Path("config/profile.local.json").write_text(
+                  json.dumps(profile, ensure_ascii=False), encoding="utf-8"
+              )
+          PY
+
+      - name: Run offline tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Validate configuration
+        run: python run.py doctor --profile "$PROFILE_PATH" --sources "$SOURCES_PATH"
+
+      - name: Scan sources and send Telegram alert on new matches
+        run: >-
+          python run.py run
+          --profile "$PROFILE_PATH"
+          --sources "$SOURCES_PATH"
+          --db data/job-radar.sqlite3
+          --report reports/latest.md
+          ${{ (github.event_name == 'workflow_dispatch' && inputs.with_jobspy == false) && '--no-jobspy' || '--with-jobspy' }}
+          --notify
+          --notify-mode ${{ inputs.notify_mode || 'on-new' }}
+
+      - name: Upload Markdown report
+        if: ${{ always() && hashFiles('reports/latest.md') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: job-radar-report-${{ github.run_id }}
+          path: reports/latest.md
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Save SQLite scan and notification state
+        if: ${{ always() && hashFiles('data/job-radar.sqlite3') != '' }}
+        uses: actions/cache/save@v6
+        with:
+          path: data/job-radar.sqlite3
+          key: job-radar-state-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}
