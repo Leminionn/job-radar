@@ -21,14 +21,29 @@ class IsolationIntegrationTests(unittest.TestCase):
         self.assertEqual(set(ADAPTERS.keys()), PROVIDERS)
         self.assertEqual(len(ADAPTERS), 18)
 
-        profile = load_profile(_support.ROOT / "config" / "profile.local.json")
-        self.assertEqual(profile["max_min_years"], 2)
+        example_profile = load_profile(_support.ROOT / "config" / "profile.example.json")
+        self.assertEqual(example_profile["max_min_years"], 2)
 
-        boards, manual_links = load_sources(_support.ROOT / "config" / "sources.local.json")
-        self.assertGreaterEqual(len(boards), 25)
-        self.assertGreaterEqual(len(manual_links), 4)
-        for board in boards:
+        example_boards, example_manual_links = load_sources(
+            _support.ROOT / "config" / "sources.example.json"
+        )
+        self.assertGreaterEqual(len(example_boards), 25)
+        self.assertGreaterEqual(len(example_manual_links), 4)
+        for board in example_boards:
             self.assertIn(board.provider, ADAPTERS)
+
+        local_profile_path = _support.ROOT / "config" / "profile.local.json"
+        if local_profile_path.exists():
+            local_profile = load_profile(local_profile_path)
+            self.assertEqual(local_profile["max_min_years"], 2)
+
+        local_sources_path = _support.ROOT / "config" / "sources.local.json"
+        if local_sources_path.exists():
+            local_boards, local_manual_links = load_sources(local_sources_path)
+            self.assertGreaterEqual(len(local_boards), 25)
+            self.assertGreaterEqual(len(local_manual_links), 4)
+            for board in local_boards:
+                self.assertIn(board.provider, ADAPTERS)
 
     def test_optional_jobspy_failure_does_not_fail_ats_telegram_or_exit_code(self):
         with TemporaryDirectory() as directory:
@@ -57,7 +72,7 @@ class IsolationIntegrationTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            profile_path = _support.ROOT / "config" / "profile.local.json"
+            profile_path = _support.ROOT / "config" / "profile.example.json"
             db_path = root / "radar.sqlite3"
             report_path = root / "report.md"
 
@@ -180,7 +195,7 @@ class IsolationIntegrationTests(unittest.TestCase):
                     [
                         "run",
                         "--profile",
-                        str(_support.ROOT / "config" / "profile.local.json"),
+                        str(_support.ROOT / "config" / "profile.example.json"),
                         "--sources",
                         str(sources_file),
                         "--db",
@@ -196,7 +211,7 @@ class IsolationIntegrationTests(unittest.TestCase):
                 self.assertEqual(os.environ.get("JOB_RADAR_TELEGRAM_CHAT_ID"), "dotenv-chat")
 
     def test_sqlite_provenance_round_trip_preserves_momo_talent_and_experience_filters(self):
-        profile = load_profile(_support.ROOT / "config" / "profile.local.json")
+        profile = load_profile(_support.ROOT / "config" / "profile.example.json")
         with TemporaryDirectory() as directory:
             store = Store(Path(directory) / "prov.sqlite3")
             try:
