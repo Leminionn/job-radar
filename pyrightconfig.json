@@ -1,0 +1,10 @@
+{
+  "include": ["src", "tests", "run.py"],
+  "pythonVersion": "3.10",
+  "executionEnvironments": [
+    {
+      "root": ".",
+      "extraPaths": ["src"]
+    }
+  ]
+}

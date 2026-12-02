@@ -1,0 +1,285 @@
+{
+  "ats": [
+    {
+      "provider": "workday",
+      "slug": "nab",
+      "company": "NAB Innovation Centre Vietnam",
+      "host": "nab.wd3.myworkdayjobs.com",
+      "tenant": "nab",
+      "site": "NAB_Careers",
+      "search_text": "Vietnam"
+    },
+    {
+      "provider": "workday",
+      "slug": "hitachi",
+      "company": "Hitachi Digital Services",
+      "host": "hitachi.wd1.myworkdayjobs.com",
+      "tenant": "hitachi",
+      "site": "hitachi",
+      "search_text": "Vietnam"
+    },
+    {
+      "provider": "workday",
+      "slug": "nvidia",
+      "company": "NVIDIA Vietnam",
+      "host": "nvidia.wd5.myworkdayjobs.com",
+      "tenant": "nvidia",
+      "site": "NVIDIAExternalCareerSite",
+      "search_text": "Vietnam"
+    },
+    {
+      "provider": "workday",
+      "slug": "manulife",
+      "company": "Manulife Vietnam",
+      "host": "manulife.wd3.myworkdayjobs.com",
+      "tenant": "manulife",
+      "site": "MFCJH_Jobs",
+      "search_text": "Vietnam"
+    },
+    {
+      "provider": "workday",
+      "slug": "marvell",
+      "company": "Marvell Vietnam",
+      "host": "marvell.wd1.myworkdayjobs.com",
+      "tenant": "marvell",
+      "site": "MarvellCareers",
+      "search_text": "Vietnam"
+    },
+    {
+      "provider": "workday",
+      "slug": "intel",
+      "company": "Intel Vietnam",
+      "host": "intel.wd1.myworkdayjobs.com",
+      "tenant": "intel",
+      "site": "External",
+      "search_text": "Vietnam"
+    },
+    {
+      "provider": "workday",
+      "slug": "mastercard",
+      "company": "Mastercard Vietnam",
+      "host": "mastercard.wd1.myworkdayjobs.com",
+      "tenant": "mastercard",
+      "site": "CorporateCareers",
+      "search_text": "Vietnam"
+    },
+    {
+      "provider": "smartrecruiters",
+      "slug": "BoschGroup",
+      "company": "Bosch Vietnam",
+      "country": "vn"
+    },
+    {
+      "provider": "smartrecruiters",
+      "slug": "Grab",
+      "company": "Grab Vietnam",
+      "country": "vn"
+    },
+    {
+      "provider": "smartrecruiters",
+      "slug": "AveryDennison",
+      "company": "Avery Dennison Vietnam",
+      "country": "vn"
+    },
+    {
+      "provider": "smartrecruiters",
+      "slug": "Gameloft",
+      "company": "Gameloft Vietnam",
+      "country": "vn"
+    },
+    {
+      "provider": "smartrecruiters",
+      "slug": "Endava",
+      "company": "Endava Vietnam",
+      "country": "vn"
+    },
+    {
+      "provider": "smartrecruiters",
+      "slug": "NielsenIQ",
+      "company": "NielsenIQ Vietnam",
+      "country": "vn"
+    },
+    {
+      "provider": "greenhouse",
+      "slug": "opswat",
+      "company": "OPSWAT Vietnam"
+    },
+    {
+      "provider": "greenhouse",
+      "slug": "axon",
+      "company": "Axon Vietnam"
+    },
+    {
+      "provider": "greenhouse",
+      "slug": "navervietnam",
+      "company": "NAVER Vietnam"
+    },
+    {
+      "provider": "lever",
+      "slug": "amanotes",
+      "company": "Amanotes"
+    },
+    {
+      "provider": "lever",
+      "slug": "geocomply-2",
+      "company": "GeoComply Vietnam"
+    },
+    {
+      "provider": "lever",
+      "slug": "gradion",
+      "company": "Gradion"
+    },
+    {
+      "provider": "lever",
+      "slug": "keyloop",
+      "company": "Keyloop"
+    },
+    {
+      "provider": "ashby",
+      "slug": "skymavis",
+      "company": "Sky Mavis"
+    },
+    {
+      "provider": "ashby",
+      "slug": "dedale-intelligence",
+      "company": "Dedale Intelligence"
+    },
+    {
+      "provider": "oracle_cloud",
+      "slug": "CX_3",
+      "company": "ELCA Vietnam",
+      "host": "iaaras.fa.ocs.oraclecloud.com"
+    }
+  ],
+  "company_careers": [
+    {
+      "provider": "momo",
+      "slug": "momo",
+      "company": "MoMo"
+    },
+    {
+      "provider": "netcompany",
+      "slug": "netcompany",
+      "company": "Netcompany Vietnam"
+    },
+    {
+      "provider": "qtsc",
+      "slug": "qtsc",
+      "company": "QTSC (Quang Trung Software City)"
+    }
+  ],
+  "vn_boards": [
+    {
+      "provider": "vietnamworks",
+      "slug": "vietnamworks",
+      "company": "VietnamWorks (IT HCMC)",
+      "city_id": 29,
+      "max_pages": 4
+    },
+    {
+      "provider": "topdev",
+      "slug": "topdev",
+      "company": "TopDev (HCMC)",
+      "region_id": 79,
+      "queries": [
+        "java",
+        ".net",
+        "backend",
+        "fullstack",
+        "developer",
+        "fresher",
+        "intern"
+      ]
+    },
+    {
+      "provider": "careerlink",
+      "slug": "careerlink",
+      "company": "CareerLink (HCMC)",
+      "queries": [
+        "java",
+        "backend",
+        "fresher IT",
+        "thực tập IT"
+      ]
+    },
+    {
+      "provider": "itviec",
+      "slug": "itviec",
+      "company": "ITviec (HCMC)",
+      "optional": true,
+      "queries": [
+        "java-intern",
+        "java-fresher",
+        "backend-fresher",
+        "software-engineer-intern",
+        "fresher",
+        "junior"
+      ]
+    },
+    {
+      "provider": "ybox",
+      "slug": "ybox",
+      "company": "Ybox.vn",
+      "optional": true
+    }
+  ],
+  "universities": [
+    {
+      "provider": "uit_forum",
+      "slug": "uit_forum",
+      "company": "UIT Forum (ĐHQG TP.HCM)"
+    },
+    {
+      "provider": "fit_hcmus",
+      "slug": "fit_hcmus",
+      "company": "FIT HCMUS (ĐH Khoa học Tự nhiên TP.HCM)"
+    },
+    {
+      "provider": "hcmute",
+      "slug": "hcmute",
+      "company": "HCMUTE Career Hub (ĐH Sư phạm Kỹ thuật TP.HCM)"
+    }
+  ],
+  "jobspy": {
+    "enabled": true,
+    "optional": true,
+    "sites": [
+      "indeed",
+      "linkedin",
+      "google"
+    ],
+    "country_indeed": "Vietnam",
+    "location": "Ho Chi Minh City, Vietnam",
+    "queries": [
+      "software engineer intern",
+      "fresher developer",
+      "junior software developer",
+      "java developer fresher",
+      ".net developer fresher"
+    ],
+    "hours_old": 168,
+    "results_wanted": 15
+  },
+  "manual_links": [
+    {
+      "name": "HCMIU Tuyển dụng",
+      "url": "https://hcmiu.edu.vn/tin-tuc-su-kien/tin-tuyen-dung/",
+      "note": "JS cookie challenge; check thủ công"
+    },
+    {
+      "name": "HCMUT Tuyển dụng",
+      "url": "https://hcmut.edu.vn/tuyen-dung",
+      "note": "Cổng thông tin tuyển dụng ĐH Bách Khoa TP.HCM"
+    },
+    {
+      "name": "TopCV HCMC Fresher/Intern",
+      "url": "https://www.topcv.vn/tim-viec-lam-fresher-it-tai-ho-chi-minh",
+      "note": "Cloudflare bảo vệ; check thủ công"
+    },
+    {
+      "name": "LinkedIn HCMC Intern/Entry fallback",
+      "url": "https://www.linkedin.com/jobs/search/?keywords=software+engineer+intern+OR+fresher&location=Ho+Chi+Minh+City&f_E=1%2C2",
+      "note": "Link tìm kiếm trực tiếp phòng khi JobSpy bị rate-limit"
+    }
+  ]
+}

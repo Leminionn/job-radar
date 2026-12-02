@@ -1,0 +1,39 @@
+{
+  "boards": [
+    {
+      "provider": "greenhouse",
+      "slug": "axon",
+      "company": "Axon"
+    },
+    {
+      "provider": "lever",
+      "slug": "geocomply-2",
+      "company": "GeoComply"
+    },
+    {
+      "provider": "lever",
+      "slug": "gradion",
+      "company": "Gradion"
+    },
+    {
+      "provider": "lever",
+      "slug": "keyloop",
+      "company": "Keyloop"
+    },
+    {
+      "provider": "greenhouse",
+      "slug": "navervietnam",
+      "company": "NAVER Vietnam"
+    },
+    {
+      "provider": "ashby",
+      "slug": "bjakcareer",
+      "company": "BJAK"
+    },
+    {
+      "provider": "ashby",
+      "slug": "dedale-intelligence",
+      "company": "Dedale Intelligence"
+    }
+  ]
+}

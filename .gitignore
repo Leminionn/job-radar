@@ -1,0 +1,13 @@
+.env
+*.local.json
+config/sources.local.json
+/data/
+/reports/
+__pycache__/
+*.py[cod]
+*.sqlite
+*.sqlite3
+.venv/
+build/
+dist/
+*.egg-info/

@@ -1,0 +1,9 @@
+{
+  "boards": [
+    {
+      "provider": "greenhouse",
+      "slug": "replace-with-board-token",
+      "company": "Replace with employer name"
+    }
+  ]
+}

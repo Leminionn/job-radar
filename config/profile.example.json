@@ -1,0 +1,10 @@
+{
+  "target_roles": ["backend", "software engineer", "developer", "data engineer", "qa"],
+  "levels": ["intern", "internship", "fresher", "junior", "entry level"],
+  "skills": ["python", "sql", "git", "rest api", "testing"],
+  "locations": ["vietnam", "viet nam", "ho chi minh", "hanoi", "da nang"],
+  "exclude_titles": ["director", "head of", "principal", "staff engineer"],
+  "exclude_roles": ["marketing", "sales", "finance", "human resources", "customer support"],
+  "exclude_levels": ["mid-level", "mid level", "intermediate", "senior", "lead", "manager"],
+  "exclude_locations": []
+}
