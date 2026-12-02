@@ -16,21 +16,42 @@ from job_radar.notifications import (
     discover_chats,
     send_daily_digest,
     send_telegram,
+    send_telegram_document,
 )
 from job_radar.storage import Store
 
 
 class TelegramApiTests(unittest.TestCase):
-    def test_send_telegram_uses_json_post_and_does_not_log_credentials(self):
+    def test_send_telegram_uses_json_post_with_preview_disabled_and_parse_mode(self):
         response = {"ok": True, "result": {"message_id": 1}}
         with patch("job_radar.notifications.request_json", return_value=response) as request:
-            send_telegram("12345:secret-token", "67890", "hello")
+            send_telegram("12345:secret-token", "67890", "<b>hello</b>", parse_mode="HTML")
         args, kwargs = request.call_args
         self.assertIn("api.telegram.org", args[0])
         self.assertNotIn("12345:secret-token", str(response))
         self.assertEqual(kwargs["method"], "POST")
-        self.assertEqual(json.loads(kwargs["data"])["text"], "hello")
-        self.assertNotIn("bot_token", json.loads(kwargs["data"]))
+        payload = json.loads(kwargs["data"])
+        self.assertEqual(payload["text"], "<b>hello</b>")
+        self.assertEqual(payload["parse_mode"], "HTML")
+        self.assertTrue(payload["disable_web_page_preview"])
+        self.assertNotIn("bot_token", payload)
+
+    def test_send_telegram_document_posts_multipart_form_data(self):
+        response = {"ok": True, "result": {"message_id": 2}}
+        with TemporaryDirectory() as tmp:
+            report = Path(tmp) / "latest.md"
+            report.write_bytes(b"# Report\n\nAll jobs here.")
+            with patch("job_radar.notifications.request_json", return_value=response) as request:
+                send_telegram_document("12345:secret-token", "67890", report, caption="Full report")
+        args, kwargs = request.call_args
+        self.assertIn("sendDocument", args[0])
+        self.assertEqual(kwargs["method"], "POST")
+        self.assertIn("multipart/form-data; boundary=", kwargs["headers"]["Content-Type"])
+        body = kwargs["data"]
+        self.assertIn(b'name="chat_id"\r\n\r\n67890', body)
+        self.assertIn(b'name="caption"\r\n\r\nFull report', body)
+        self.assertIn(b'filename="latest.md"', body)
+        self.assertIn(b"# Report\n\nAll jobs here.", body)
 
     def test_non_success_response_raises_safe_error(self):
         with patch(
@@ -99,6 +120,8 @@ class DailyDigestTests(unittest.TestCase):
             self.assertTrue(sent)
             self.assertEqual(count, 1)
             message = send.call_args.args[2]
+            self.assertEqual(send.call_args.kwargs.get("parse_mode"), "HTML")
+            self.assertTrue(send.call_args.kwargs.get("disable_web_page_preview"))
             self.assertIn("Junior Python Backend Engineer", message)
             self.assertIn("Fit: 95/100", message)
             self.assertIn("greenhouse/acme", message)
@@ -179,14 +202,12 @@ class DailyDigestTests(unittest.TestCase):
             self.assertTrue(sent1)
             self.assertEqual(count1, 1)
 
-            # Second run with no new unseen jobs skips silently (0 spam)
             sent2, count2 = send_daily_digest(
                 self.store, self.profile, "bot-token", "chat-id", now=self.now, mode="on-new"
             )
             self.assertFalse(sent2)
             self.assertEqual(count2, 0)
 
-            # Later same day: new Tier 1 + Tier 2 jobs arrive; must send without PK conflict
             self.store.record_success(
                 Board("lever", "beta", "Beta"),
                 [
@@ -212,56 +233,115 @@ class DailyDigestTests(unittest.TestCase):
             self.assertIn("Cần xem JD", send.call_args.args[2])
             self.assertEqual(send.call_count, 2)
 
-    def test_message_caps_tier1_at_8_tier2_at_3_and_respects_max_length(self):
-        jobs = []
-        for idx in range(10):
-            jobs.append(
-                Job(
-                    provider="greenhouse",
-                    board_slug="acme",
-                    source_id=f"t1-{idx}",
-                    company="Acme Corp " * 3,
-                    title=f"Junior Software Engineer Track {idx}",
-                    location="Vietnam",
-                    remote=False,
-                    job_url=f"https://careers.example.com/jobs/t1-{idx}",
-                    posted_at=self.now,
-                    description="Python SQL REST API testing 0-2 years experience",
+    def test_splits_all_40_jobs_across_html_messages_and_uploads_report_document(self):
+        split_store = Store(Path(self.temp.name) / "split.sqlite3")
+        report_file = Path(self.temp.name) / "latest.md"
+        report_file.write_text("# Job Radar VN\n", encoding="utf-8")
+        try:
+            jobs = []
+            for idx in range(30):
+                jobs.append(
+                    Job(
+                        provider="greenhouse",
+                        board_slug="acme",
+                        source_id=f"t1-{idx}",
+                        company='Acme <Tech> & "Partners" ' + ("Labs " * 4),
+                        title=f"Junior Software Engineer <Track {idx}> & Core",
+                        location="Ho Chi Minh City, Vietnam",
+                        remote=False,
+                        job_url=f"https://careers.example.com/jobs/t1-{idx}",
+                        posted_at=self.now,
+                        description="Python SQL REST API testing 0-2 years experience",
+                    )
                 )
-            )
-        for idx in range(5):
-            jobs.append(
-                Job(
-                    provider="greenhouse",
-                    board_slug="acme",
-                    source_id=f"t2-{idx}",
-                    company="Acme Corp",
-                    title=f"Backend Developer Track {idx}",
-                    location="Vietnam",
-                    remote=False,
-                    job_url=f"https://careers.example.com/jobs/t2-{idx}",
-                    posted_at=self.now,
-                    description="Python SQL REST API",
+            for idx in range(10):
+                jobs.append(
+                    Job(
+                        provider="greenhouse",
+                        board_slug="acme",
+                        source_id=f"t2-{idx}",
+                        company="Beta & Co",
+                        title=f"Backend Developer <Node {idx}>",
+                        location="Ho Chi Minh City, Vietnam",
+                        remote=False,
+                        job_url=f"https://careers.example.com/jobs/t2-{idx}",
+                        posted_at=self.now,
+                        description="Python SQL REST API",
+                    )
                 )
-            )
-        self.store.record_success(Board("greenhouse", "acme", "Acme"), jobs)
-        with patch("job_radar.notifications.send_telegram") as send:
+            split_store.record_success(Board("greenhouse", "acme", "Acme"), jobs)
+
+            sleeps: list[float] = []
+            with (
+                patch("job_radar.notifications.send_telegram") as send_msg,
+                patch("job_radar.notifications.send_telegram_document") as send_doc,
+            ):
+                sent, count = send_daily_digest(
+                    split_store,
+                    self.profile,
+                    "bot-token",
+                    "chat-id",
+                    report_url="https://github.com/acme/job-radar/actions/runs/99",
+                    now=self.now,
+                    mode="on-new",
+                    report_path=report_file,
+                    sleep=sleeps.append,
+                )
+
+            self.assertTrue(sent)
+            self.assertEqual(count, 40)
+            self.assertGreater(send_msg.call_count, 1)
+            self.assertEqual(len(sleeps), send_msg.call_count - 1)
+            self.assertEqual(len(split_store.pending_notification_jobs()), 0)
+
+            all_parts = [call.args[2] for call in send_msg.call_args_list]
+            for part_idx, part in enumerate(all_parts, start=1):
+                self.assertLessEqual(len(part), MAX_MESSAGE_LENGTH)
+                self.assertTrue(part.startswith(f"[{part_idx}/{len(all_parts)}] "))
+            for call in send_msg.call_args_list:
+                self.assertEqual(call.kwargs.get("parse_mode"), "HTML")
+                self.assertTrue(call.kwargs.get("disable_web_page_preview"))
+
+            combined = "\n".join(all_parts)
+            self.assertNotIn("more Tier 1", combined)
+            self.assertNotIn("more Cần xem JD", combined)
+            self.assertIn("&lt;Track 0&gt; &amp; Core", combined)
+            self.assertIn("&quot;Partners&quot;", combined)
+            for idx in range(30):
+                self.assertIn(f"t1-{idx}", combined)
+            for idx in range(10):
+                self.assertIn(f"t2-{idx}", combined)
+            self.assertIn("https://github.com/acme/job-radar/actions/runs/99", combined)
+
+            send_doc.assert_called_once()
+            self.assertEqual(send_doc.call_args.args[2], report_file)
+            self.assertIn("40 jobs", send_doc.call_args.kwargs.get("caption", ""))
+        finally:
+            split_store.close()
+
+    def test_document_upload_failure_does_not_fail_or_rollback_text_delivery(self):
+        report_file = Path(self.temp.name) / "latest.md"
+        report_file.write_text("# Report\n", encoding="utf-8")
+        with (
+            patch("job_radar.notifications.send_telegram") as send_msg,
+            patch(
+                "job_radar.notifications.send_telegram_document",
+                side_effect=NotificationError("document too large"),
+            ),
+        ):
             sent, count = send_daily_digest(
                 self.store,
                 self.profile,
                 "bot-token",
                 "chat-id",
-                report_url="https://github.com/acme/job-radar/actions/runs/99",
                 now=self.now,
                 mode="on-new",
+                report_path=report_file,
             )
         self.assertTrue(sent)
-        self.assertEqual(count, 16)
-        message = send.call_args.args[2]
-        self.assertLessEqual(len(message), MAX_MESSAGE_LENGTH)
-        self.assertNotIn("9. ", message)
-        self.assertIn("Cần xem JD (5):", message)
-        self.assertIn("https://github.com/acme/job-radar/actions/runs/99", message)
+        self.assertEqual(count, 1)
+        send_msg.assert_called_once()
+        self.assertEqual(len(self.store.pending_notification_jobs()), 0)
 
 
 if __name__ == "__main__":

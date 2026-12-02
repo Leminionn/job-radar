@@ -520,7 +520,7 @@ class JobSpyPluginTests(unittest.TestCase):
         jobs = jobspy_plugin.fetch(board, scrape_fn=fake_scrape, sleep=lambda _s: None)
         self.assertEqual(len(calls), 2)
         self.assertNotIn("proxies", calls[0])
-        self.assertTrue(calls[0]["linkedin_fetch_description"])
+        self.assertFalse(calls[0]["linkedin_fetch_description"])
         self.assertEqual(calls[0]["site_name"], ["linkedin"])
         self.assertEqual(calls[0]["country_indeed"], "Vietnam")
 
@@ -548,6 +548,24 @@ class JobSpyPluginTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "JobSpy \\(indeed\\) failed"):
             jobspy_plugin.fetch(board, scrape_fn=fail_scrape, sleep=lambda _s: None)
+
+    def test_linkedin_fetch_description_respects_board_option(self):
+        board = Board(
+            "jobspy",
+            "linkedin",
+            "JobSpy (linkedin)",
+            options={"site": "linkedin", "queries": ["intern"], "linkedin_fetch_description": True},
+        )
+        seen = []
+
+        def fake_scrape(**kwargs):
+            seen.append(kwargs)
+            return pd.DataFrame([])
+
+        jobs = jobspy_plugin.fetch(board, scrape_fn=fake_scrape, sleep=lambda _s: None)
+        self.assertEqual(jobs, [])
+        self.assertEqual(len(seen), 1)
+        self.assertTrue(seen[0]["linkedin_fetch_description"])
 
 
 if __name__ == "__main__":

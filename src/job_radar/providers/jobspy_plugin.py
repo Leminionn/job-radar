@@ -197,7 +197,9 @@ def fetch(
                 results_wanted=results_wanted,
                 hours_old=hours_old,
                 country_indeed=country_indeed,
-                linkedin_fetch_description=(site == "linkedin"),
+                linkedin_fetch_description=bool(
+                    board.options.get("linkedin_fetch_description", False)
+                ),
             )
             parsed = parse_dataframe(df, board, site)
             df_errors = getattr(df, "attrs", {}).get("errors") if hasattr(df, "attrs") else None

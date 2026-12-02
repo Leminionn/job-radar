@@ -197,6 +197,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         report_url=os.environ.get("JOB_RADAR_WORKFLOW_URL"),
                         min_score=args.notify_min_score,
                         mode=args.notify_mode,
+                        report_path=args.report,
                     )
                 except (FetchError, NotificationError) as exc:
                     notification_error = str(exc)
