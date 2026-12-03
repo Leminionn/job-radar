@@ -4,10 +4,13 @@ except ImportError:
     from tests import _support  # noqa: F401
 
 import unittest
+from datetime import date
 
 from job_radar.jd_parser import (
+    deadline_label,
     detect_fresh_grad_welcome,
     experience_label,
+    extract_deadline,
     extract_experience,
     extract_flags,
     html_to_text,
@@ -139,6 +142,41 @@ class FlagsLabelAndFreshGradTests(unittest.TestCase):
         self.assertTrue(detect_fresh_grad_welcome("Engineer", "", {"is_momo_talent": True}))
         self.assertFalse(detect_fresh_grad_welcome("International Business Analyst", "Internal systems only"))
         self.assertFalse(detect_fresh_grad_welcome("Backend Engineer", "3+ years required"))
+
+
+class DeadlineTests(unittest.TestCase):
+    def test_extract_deadline_en_vi_formats_and_year_inference(self):
+        ref = date(2026, 12, 3)
+        cases = [
+            ("Hạn nộp hồ sơ: 25/12/2026", date(2026, 12, 25)),
+            ("Hạn ứng tuyển: 25-12-2026", date(2026, 12, 25)),
+            ("Hạn chót: 25.12.2026", date(2026, 12, 25)),
+            ("Deadline: 2026-12-25", date(2026, 12, 25)),
+            ("Closing date: Dec 25, 2026", date(2026, 12, 25)),
+            ("Apply by 25 Dec 2026", date(2026, 12, 25)),
+            ("Application closes December 25, 2026", date(2026, 12, 25)),
+            ("Hạn đăng ký: đến hết ngày 18/12", date(2026, 12, 18)),
+            ("Registration closes before 15/01", date(2027, 1, 15)),
+            ("Apply before 30/11", date(2026, 11, 30)),
+            ("Hết hạn trước ngày 20/12", date(2026, 12, 20)),
+        ]
+        for text, expected in cases:
+            with self.subTest(text=text):
+                self.assertEqual(extract_deadline(text, reference_date=ref), expected)
+
+    def test_extract_deadline_ignores_invalid_dates_and_missing_cues(self):
+        ref = date(2026, 12, 3)
+        self.assertIsNone(extract_deadline("Hạn nộp: 31/02/2026", reference_date=ref))
+        self.assertIsNone(extract_deadline("Published on 25/12/2026 without cue", reference_date=ref))
+        self.assertIsNone(extract_deadline("Deadline is flexible; check back next month: 25/12/2026", reference_date=ref))
+        self.assertIsNone(extract_deadline("", reference_date=ref))
+
+    def test_deadline_label_countdown_and_expired(self):
+        today = date(2026, 12, 3)
+        self.assertEqual(deadline_label(None, today), "")
+        self.assertEqual(deadline_label(date(2026, 12, 1), today), "ĐÃ HẾT HẠN (01/12)")
+        self.assertEqual(deadline_label(date(2026, 12, 3), today), "⏳ Hạn chót hôm nay (03/12)")
+        self.assertEqual(deadline_label(date(2026, 12, 8), today), "⏳ Còn 5 ngày (hạn 08/12)")
 
 
 if __name__ == "__main__":

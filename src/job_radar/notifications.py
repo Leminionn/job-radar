@@ -7,7 +7,7 @@ import sqlite3
 import time
 import uuid
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -20,6 +20,7 @@ TELEGRAM_HOSTS = {"api.telegram.org"}
 MAX_MESSAGE_LENGTH = 3900
 DEFAULT_MAX_MESSAGES = 12
 PART_PREFIX_RESERVE = 12
+ICT_TZ = timezone(timedelta(hours=7))
 
 
 class NotificationError(RuntimeError):
@@ -176,8 +177,14 @@ def send_daily_digest(
         elif fit.disposition == "review_jd":
             tier2.append((fit, row))
 
-    tier1.sort(key=lambda pair: (pair[0].score or 0, pair[1]["last_seen"]), reverse=True)
-    tier2.sort(key=lambda pair: (pair[0].score or 0, pair[1]["last_seen"]), reverse=True)
+    tier1.sort(
+        key=lambda pair: (pair[0].score or 0, pair[1]["posted_at"] or "", pair[1]["last_seen"]),
+        reverse=True,
+    )
+    tier2.sort(
+        key=lambda pair: (pair[0].score or 0, pair[1]["posted_at"] or "", pair[1]["last_seen"]),
+        reverse=True,
+    )
 
     if mode == "on-new" and not tier1 and not tier2:
         return False, 0
@@ -194,6 +201,7 @@ def send_daily_digest(
         mode=mode,
         source_errors=source_errors,
         report_url=report_url,
+        reference=scoring_time,
     )
     for index, message in enumerate(messages):
         if index > 0:
@@ -260,7 +268,27 @@ def _source_label(row: sqlite3.Row) -> str:
     return "Unknown"
 
 
-def _format_tier1_entry(index: int, fit: FitResult, row: sqlite3.Row) -> str:
+def _posted_label(posted_at: str | None, reference: datetime) -> str:
+    if not posted_at:
+        return ""
+    try:
+        parsed = datetime.fromisoformat(posted_at.replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    ref_utc = reference if reference.tzinfo is not None else reference.replace(tzinfo=timezone.utc)
+    days_ago = (ref_utc.astimezone(ICT_TZ).date() - parsed.astimezone(ICT_TZ).date()).days
+    if days_ago <= 0:
+        return "📅 Hôm nay"
+    if days_ago <= 6:
+        return f"📅 {days_ago}d ago"
+    return f"📅 {parsed.astimezone(ICT_TZ).strftime('%d/%m')}"
+
+
+def _format_tier1_entry(
+    index: int, fit: FitResult, row: sqlite3.Row, reference: datetime
+) -> str:
     link = _safe_link(row["apply_url"] or row["job_url"])
     title_html = _html(_clean(row["title"]))
     if link != "Apply link unavailable":
@@ -268,16 +296,24 @@ def _format_tier1_entry(index: int, fit: FitResult, row: sqlite3.Row) -> str:
     else:
         title_part = f"<b>{title_html}</b>"
     company_html = _html(_clean(row["company"]))
-    exp_html = _html(_clean(fit.experience_label or "Unknown", 40))
-    source_html = _html(_source_label(row))
-    location_html = _html(_clean(row["location"] or "Location unknown", 40))
+    meta_parts = [
+        f"Fit: {fit.score}/100",
+        _html(_clean(fit.experience_label or "Unknown", 40)),
+        _html(_source_label(row)),
+        _html(_clean(row["location"] or "Location unknown", 40)),
+    ]
+    posted_lbl = _posted_label(row["posted_at"], reference)
+    if posted_lbl:
+        meta_parts.append(_html(posted_lbl))
+    if fit.deadline_label:
+        meta_parts.append(_html(fit.deadline_label))
     return (
         f"{index}. {title_part} — {company_html}{_badges(fit)}\n"
-        f"   Fit: {fit.score}/100 | {exp_html} | {source_html} | {location_html}"
+        f"   {' | '.join(meta_parts)}"
     )
 
 
-def _format_tier2_entry(fit: FitResult, row: sqlite3.Row) -> str:
+def _format_tier2_entry(fit: FitResult, row: sqlite3.Row, reference: datetime) -> str:
     link = _safe_link(row["apply_url"] or row["job_url"])
     title_html = _html(_clean(row["title"], 90))
     if link != "Apply link unavailable":
@@ -285,11 +321,13 @@ def _format_tier2_entry(fit: FitResult, row: sqlite3.Row) -> str:
     else:
         title_part = title_html
     company_html = _html(_clean(row["company"], 50))
-    source_html = _html(_source_label(row))
-    return (
-        f"• {title_part} — {company_html}{_badges(fit)} "
-        f"(Fit: {fit.score}/100 | {source_html})"
-    )
+    meta_parts = [f"Fit: {fit.score}/100", _html(_source_label(row))]
+    posted_lbl = _posted_label(row["posted_at"], reference)
+    if posted_lbl:
+        meta_parts.append(_html(posted_lbl))
+    if fit.deadline_label:
+        meta_parts.append(_html(fit.deadline_label))
+    return f"• {title_part} — {company_html}{_badges(fit)} ({' | '.join(meta_parts)})"
 
 
 def _build_messages(
@@ -300,7 +338,9 @@ def _build_messages(
     source_errors: bool = False,
     report_url: str | None = None,
     max_messages: int = DEFAULT_MAX_MESSAGES,
+    reference: datetime | None = None,
 ) -> tuple[list[str], list[str]]:
+    ref_time = reference or datetime.now(timezone.utc)
     header_label = "daily digest" if mode == "daily" else "new matches"
     total_matches = len(tier1) + len(tier2)
 
@@ -352,14 +392,14 @@ def _build_messages(
         return True
 
     for index, (fit, row) in enumerate(tier1, start=1):
-        entry = _format_tier1_entry(index, fit, row)
+        entry = _format_tier1_entry(index, fit, row, ref_time)
         if not _append_block(["", entry], job_key=str(row["job_key"])):
             break
 
     if tier2:
         tier2_header_added = False
         for fit, row in tier2:
-            entry = _format_tier2_entry(fit, row)
+            entry = _format_tier2_entry(fit, row, ref_time)
             if not tier2_header_added:
                 header_line = f"<b>Cần xem JD ({len(tier2)}):</b>"
                 if _append_block(["", header_line, entry], job_key=str(row["job_key"])):

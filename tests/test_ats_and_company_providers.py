@@ -219,10 +219,12 @@ class OracleCloudProviderTests(unittest.TestCase):
         )
         self.assertEqual(first.apply_url, first.job_url)
         self.assertEqual(first.posted_at.isoformat(), "2026-11-28T00:00:00")
+        self.assertEqual(first.provenance.get("deadline_at"), "2026-12-20")
         self.assertIn("enterprise Java and Spring Boot", first.description)
 
         self.assertTrue(second.remote)
         self.assertEqual(second.workplace_type, "Remote")
+        self.assertNotIn("deadline_at", second.provenance)
         self.assertIn("Software Engineering", second.description)
 
     def test_rejects_non_oraclecloud_host(self):

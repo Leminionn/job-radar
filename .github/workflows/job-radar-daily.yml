@@ -2,7 +2,9 @@ name: Job Radar Daily
 
 on:
   schedule:
-    - cron: "15 1,6,11 * * *"
+    - cron: '37 1 * * *'
+    - cron: '37 6 * * *'
+    - cron: '37 11 * * *'
   workflow_dispatch:
     inputs:
       notify_mode:
@@ -20,7 +22,7 @@ on:
         default: true
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: job-radar-daily-${{ github.ref }}
@@ -53,13 +55,24 @@ jobs:
       - name: Install package and optional JobSpy plugin
         run: python -m pip install --upgrade pip && pip install -e ".[jobspy]"
 
-      - name: Restore SQLite scan and notification state
+      - name: Restore SQLite scan and notification state (cache fallback)
         uses: actions/cache/restore@v6
         with:
           path: data/job-radar.sqlite3
           key: job-radar-state-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}
           restore-keys: |
             job-radar-state-${{ runner.os }}-${{ github.ref_name }}-
+
+      - name: Restore SQLite scan state from state branch
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin state 2>/dev/null && git show origin/state:job-radar.sqlite3 > data/job-radar.sqlite3.tmp 2>/dev/null && [ -s data/job-radar.sqlite3.tmp ]; then
+            mv data/job-radar.sqlite3.tmp data/job-radar.sqlite3
+            echo "Restored SQLite state from origin/state branch."
+          else
+            rm -f data/job-radar.sqlite3.tmp
+            echo "No remote state branch yet; using restored cache if present."
+          fi
 
       - name: Prepare optional sources and profile overrides
         env:
@@ -116,7 +129,33 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Save SQLite scan and notification state
+      - name: Persist SQLite scan state to orphan state branch
+        if: ${{ always() && hashFiles('data/job-radar.sqlite3') != '' }}
+        run: |
+          set +e
+          TMP_STATE_DIR="$(mktemp -d)"
+          trap 'rm -rf "$TMP_STATE_DIR"' EXIT
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth=1 origin state 2>/dev/null; then
+            git worktree add --detach "$TMP_STATE_DIR" origin/state
+          else
+            git worktree add --detach "$TMP_STATE_DIR" HEAD
+            git -C "$TMP_STATE_DIR" switch --orphan state
+          fi
+          if [ -f "$TMP_STATE_DIR/job-radar.sqlite3" ] && cmp -s data/job-radar.sqlite3 "$TMP_STATE_DIR/job-radar.sqlite3"; then
+            echo "SQLite state unchanged; skipping push to state branch."
+          else
+            cp data/job-radar.sqlite3 "$TMP_STATE_DIR/job-radar.sqlite3"
+            git -C "$TMP_STATE_DIR" add job-radar.sqlite3
+            git -C "$TMP_STATE_DIR" commit -m "chore(state): update scan state [skip ci]"
+            if ! git -C "$TMP_STATE_DIR" push origin HEAD:refs/heads/state; then
+              echo "::warning::Failed to push SQLite state to orphan state branch."
+            fi
+          fi
+          git worktree remove --force "$TMP_STATE_DIR" 2>/dev/null || true
+
+      - name: Save SQLite scan and notification state (cache backup)
         if: ${{ always() && hashFiles('data/job-radar.sqlite3') != '' }}
         uses: actions/cache/save@v6
         with:

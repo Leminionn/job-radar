@@ -91,8 +91,8 @@ def _append_job_table(
         return
     lines.extend(
         [
-            "| Fit | Exp | Flags | Role | Company | Location | Work mode | Type | Posted | Seen locally | Source | Lifecycle | Apply |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+            "| Fit | Exp | Deadline | Flags | Role | Company | Location | Work mode | Type | Posted | Seen locally | Source | Lifecycle | Apply |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
     )
     for _, fit, row in entries[:50]:
@@ -108,6 +108,7 @@ def _append_job_table(
                 (
                     _md(_display_fit(fit)),
                     _md(fit.experience_label or "Unknown"),
+                    _md(fit.deadline_label or "-"),
                     _md(_display_flags(fit.flags)),
                     _md(marker + row["title"]),
                     _md(row["company"]),
@@ -143,6 +144,7 @@ def render_report(
     tier1: list[tuple[int, FitResult, sqlite3.Row]] = []
     tier2: list[tuple[int, FitResult, sqlite3.Row]] = []
     excluded_exp: list[tuple[int, FitResult, sqlite3.Row]] = []
+    expired_count = 0
 
     now = datetime.now(timezone.utc)
     for row in jobs:
@@ -154,9 +156,14 @@ def render_report(
             tier2.append(entry)
         elif result.disposition == "excluded_experience":
             excluded_exp.append(entry)
+        elif result.disposition == "expired":
+            expired_count += 1
 
     for bucket in (tier1, tier2, excluded_exp):
-        bucket.sort(key=lambda entry: (entry[0], entry[2]["last_seen"]), reverse=True)
+        bucket.sort(
+            key=lambda entry: (entry[0], entry[2]["posted_at"] or "", entry[2]["last_seen"]),
+            reverse=True,
+        )
 
     highlights = [
         entry
@@ -174,6 +181,7 @@ def render_report(
             f"Summary: {len(tier1)} Tier 1 (Khớp rõ) | "
             f"{len(tier2)} Tier 2 (Cần xem JD) | "
             f"{len(excluded_exp)} Excluded by Experience | "
+            f"{expired_count} Expired/Old | "
             f"{len(jobs)} total stored"
         ),
         "",
@@ -187,10 +195,11 @@ def render_report(
     else:
         for _, fit, row in highlights[:15]:
             link_md = _link(row["apply_url"] or row["job_url"], "Apply" if row["apply_url"] else "Job page")
+            deadline_part = f" | {_md(fit.deadline_label)}" if fit.deadline_label else ""
             lines.append(
                 f"- **{_md(row['title'])}** — {_md(row['company'])} "
                 f"({_md(_display_flags(fit.flags))} | Fit {_md(_display_fit(fit))} | "
-                f"Exp: {_md(fit.experience_label or 'Unknown')}) — {link_md}"
+                f"Exp: {_md(fit.experience_label or 'Unknown')}{deadline_part}) — {link_md}"
             )
 
     lines.extend(["", "## Tier 1 (Khớp rõ)", ""])

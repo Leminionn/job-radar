@@ -39,6 +39,7 @@ class VietnamWorksProviderTests(unittest.TestCase):
                     "alias": "java-fresher",
                     "jobUrl": "https://www.vietnamworks.com/java-fresher-101-jv",
                     "approvedOn": "2026-12-01T08:00:00+07:00",
+                    "expiredOn": "2026-12-20T23:59:59+07:00",
                     "yearsOfExperience": 1,
                     "jobLevelVI": "Mới tốt nghiệp",
                     "jobDescription": "<p>Build REST APIs.</p>",
@@ -70,6 +71,7 @@ class VietnamWorksProviderTests(unittest.TestCase):
         self.assertEqual(jobs[0].title, "Java & Spring Boot Fresher")
         self.assertEqual(jobs[0].provenance["site_min_years"], 1.0)
         self.assertEqual(jobs[0].provenance["level_hint"], "Fresher")
+        self.assertEqual(jobs[0].provenance["deadline_at"], "2026-12-20")
         self.assertIn("Build REST APIs.", jobs[0].description)
         self.assertIn("Java 17", jobs[0].description)
         self.assertIn("Paid allowance", jobs[0].description)
@@ -382,10 +384,19 @@ class UniversitiesProviderTests(unittest.TestCase):
                         "id": 10,
                         "tenCongViec": "Lập trình viên Java",
                         "ngayDang": "2026-12-01T05:00:00Z",
+                        "ngayHetHan": "2026-12-25T17:00:00Z",
                         "noiLamViec": {"tinhThanh": {"tenTinhThanh": "TP. Hồ Chí Minh"}},
                         "nhaTuyenDung": {"tenCongTy": "SPKT Soft"},
                         "moTaCongViec": "<p>Phát triển backend</p>",
                         "yeuCauCongViec": "<p>Không yêu cầu kinh nghiệm</p>",
+                    },
+                    {
+                        "id": 12,
+                        "tenCongViec": "Thực tập .NET",
+                        "ngayDang": "2026-12-01T05:00:00Z",
+                        "hanNopHoSo": "2026-12-30T10:00:00+07:00",
+                        "noiLamViec": {"tinhThanh": {"tenTinhThanh": "TP. Hồ Chí Minh"}},
+                        "nhaTuyenDung": {"tenCongTy": "HCMUTE Lab"},
                     },
                     {
                         "id": 11,
@@ -397,11 +408,14 @@ class UniversitiesProviderTests(unittest.TestCase):
             }
 
         jobs = universities.fetch_hcmute(board, request_fn=fake_request)
-        self.assertEqual(len(jobs), 1)
+        self.assertEqual(len(jobs), 2)
         self.assertEqual(jobs[0].source_id, "10")
         self.assertEqual(jobs[0].company, "SPKT Soft")
+        self.assertEqual(jobs[0].provenance["deadline_at"], "2026-12-25")
         self.assertIn("Phát triển backend", jobs[0].description)
         self.assertIn("Không yêu cầu kinh nghiệm", jobs[0].description)
+        self.assertEqual(jobs[1].source_id, "12")
+        self.assertEqual(jobs[1].provenance["deadline_at"], "2026-12-30")
 
     def test_hcmute_real_http_allows_port_8443(self):
         from job_radar.http import request_json

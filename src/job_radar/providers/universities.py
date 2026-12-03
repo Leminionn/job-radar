@@ -252,6 +252,14 @@ def parse_hcmute_jobs(payload: Any, board: Board) -> list[Job]:
             for field in ("moTaCongViec", "yeuCauCongViec", "phucLoi")
         ]
         description = "\n\n".join(part for part in desc_parts if part)
+        provenance: dict[str, Any] = {
+            "provider": "hcmute",
+            "board_slug": board.slug,
+            "generic_it_source": True,
+        }
+        exp_dt = parse_datetime(item.get("ngayHetHan")) or parse_datetime(item.get("hanNopHoSo"))
+        if exp_dt is not None:
+            provenance["deadline_at"] = exp_dt.date().isoformat()
         jobs.append(
             Job(
                 provider="hcmute",
@@ -264,11 +272,7 @@ def parse_hcmute_jobs(payload: Any, board: Board) -> list[Job]:
                 apply_url=job_url,
                 posted_at=parse_datetime(item.get("ngayDang")),
                 description=description,
-                provenance={
-                    "provider": "hcmute",
-                    "board_slug": board.slug,
-                    "generic_it_source": True,
-                },
+                provenance=provenance,
             )
         )
     return jobs

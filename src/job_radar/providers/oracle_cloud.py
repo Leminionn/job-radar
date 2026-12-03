@@ -100,6 +100,14 @@ def parse_jobs(
         employment_type = optional_text(item.get("ContractType")) or optional_text(
             item.get("JobSchedule")
         )
+        provenance: dict[str, Any] = {
+            "provider": "oracle_cloud",
+            "board_slug": board.slug,
+            "host": resolved_host,
+        }
+        end_dt = parse_datetime(item.get("PostingEndDate"))
+        if end_dt is not None:
+            provenance["deadline_at"] = end_dt.date().isoformat()
         jobs.append(
             Job(
                 provider="oracle_cloud",
@@ -115,11 +123,7 @@ def parse_jobs(
                 posted_at=parse_datetime(item.get("PostedDate")),
                 employment_type=employment_type,
                 description="\n".join(desc_parts),
-                provenance={
-                    "provider": "oracle_cloud",
-                    "board_slug": board.slug,
-                    "host": resolved_host,
-                },
+                provenance=provenance,
             )
         )
     return jobs

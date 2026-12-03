@@ -2,18 +2,34 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from job_radar.jd_parser import (
+    deadline_label as format_deadline_label,
     detect_fresh_grad_welcome,
     experience_label,
+    extract_deadline,
     extract_experience,
     extract_flags,
 )
 from job_radar.models import FitResult, Job
 
 WEIGHTS = {"role": 30, "level": 25, "skills": 25, "location": 15, "recency": 5}
+LIVE_ATS_PROVIDERS = {
+    "greenhouse",
+    "lever",
+    "ashby",
+    "smartrecruiters",
+    "workday",
+    "oracle_cloud",
+    "momo",
+    "netcompany",
+    "demo",
+}
+UNIVERSITY_PROVIDERS = {"uit_forum", "fit_hcmus", "hcmute", "qtsc"}
+BOARD_PROVIDERS = {"vietnamworks", "topdev", "careerlink", "itviec", "ybox", "jobspy"}
+ICT_TZ = timezone(timedelta(hours=7))
 GENERIC_IT_SOURCES = {"ybox", "uit_forum", "fit_hcmus", "hcmute"}
 IT_ONLY_SOURCES = {"uit_forum", "fit_hcmus"}
 COUNTRY_OR_REMOTE_TERMS = {"vietnam", "viet nam", "việt nam", "remote"}
@@ -59,6 +75,15 @@ def _contains_any(text: str, terms: list[str] | object, *, fold: bool = False) -
     return False
 
 
+def _parse_provenance_deadline(value: Any) -> date | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        return date.fromisoformat(value.strip()[:10])
+    except ValueError:
+        return None
+
+
 def score_job(job: Job, profile: dict[str, Any], now: datetime | None = None) -> FitResult:
     title = job.title.casefold()
     role_terms = profile.get("target_roles", [])
@@ -72,6 +97,34 @@ def score_job(job: Job, profile: dict[str, Any], now: datetime | None = None) ->
     max_min_years = profile.get("max_min_years", 2)
     if isinstance(max_min_years, bool) or not isinstance(max_min_years, (int, float)):
         max_min_years = 2
+    max_age_days_board = profile.get("max_age_days_board", 21)
+    if isinstance(max_age_days_board, bool) or not isinstance(max_age_days_board, (int, float)):
+        max_age_days_board = 21
+    max_age_days_university = profile.get("max_age_days_university", 30)
+    if isinstance(max_age_days_university, bool) or not isinstance(max_age_days_university, (int, float)):
+        max_age_days_university = 30
+
+    reference = now or datetime.now(timezone.utc)
+    if reference.tzinfo is None:
+        reference = reference.replace(tzinfo=timezone.utc)
+    today_ict = reference.astimezone(ICT_TZ).date()
+
+    age_days: int | None = None
+    if job.posted_at is not None:
+        posted = job.posted_at
+        if posted.tzinfo is None:
+            posted = posted.replace(tzinfo=timezone.utc)
+        age_days = max(0, (reference - posted).days)
+
+    effective_provider = str(job.provenance.get("provider") or job.provider or "").lower()
+    deadline = _parse_provenance_deadline(job.provenance.get("deadline_at"))
+    if deadline is None:
+        deadline = extract_deadline(
+            f"{job.title}\n{job.description}",
+            reference_date=today_ict,
+        )
+    dl_at = deadline.isoformat() if deadline is not None else None
+    dl_label = format_deadline_label(deadline, today_ict)
 
     flags = extract_flags(f"{job.title}\n{job.description}")
     if job.provenance.get("is_momo_talent") and "talent_program" not in flags:
@@ -108,6 +161,8 @@ def score_job(job: Job, profile: dict[str, Any], now: datetime | None = None) ->
             tier="excluded",
             experience_label=exp_label,
             flags=flags,
+            deadline_at=dl_at,
+            deadline_label=dl_label,
         )
 
     if _contains_any(title, profile.get("exclude_titles", []), fold=True):
@@ -179,6 +234,23 @@ def score_job(job: Job, profile: dict[str, Any], now: datetime | None = None) ->
             disposition="excluded_experience",
         )
 
+    if deadline is not None and deadline < today_ict:
+        return _excluded(
+            f"Application deadline passed ({dl_at})",
+            disposition="expired",
+        )
+    if deadline is None and age_days is not None and effective_provider not in LIVE_ATS_PROVIDERS:
+        if effective_provider in BOARD_PROVIDERS and age_days > max_age_days_board:
+            return _excluded(
+                f"Job board posting older than {max_age_days_board} days ({age_days}d)",
+                disposition="expired",
+            )
+        if effective_provider in UNIVERSITY_PROVIDERS and age_days > max_age_days_university:
+            return _excluded(
+                f"University/tech-park posting older than {max_age_days_university} days ({age_days}d)",
+                disposition="expired",
+            )
+
     description = job.description.casefold()
     role: int | None = 100 if _contains_any(title, role_terms, fold=True) else None
     if role is None and job.provider in GENERIC_IT_SOURCES:
@@ -235,14 +307,9 @@ def score_job(job: Job, profile: dict[str, Any], now: datetime | None = None) ->
     else:
         location = None
 
-    if job.posted_at is None:
+    if age_days is None:
         recency = None
     else:
-        reference = now or datetime.now(timezone.utc)
-        posted = job.posted_at
-        if posted.tzinfo is None:
-            posted = posted.replace(tzinfo=timezone.utc)
-        age_days = max(0, (reference - posted).days)
         recency = 100 if age_days <= 7 else 60 if age_days <= 30 else 20 if age_days <= 90 else 0
 
     components = {
@@ -262,6 +329,8 @@ def score_job(job: Job, profile: dict[str, Any], now: datetime | None = None) ->
             tier="unknown",
             experience_label=exp_label,
             flags=flags,
+            deadline_at=dl_at,
+            deadline_label=dl_label,
         )
 
     total_weight = sum(WEIGHTS[key] for key, _ in known)
@@ -288,4 +357,6 @@ def score_job(job: Job, profile: dict[str, Any], now: datetime | None = None) ->
         tier=tier,
         experience_label=exp_label,
         flags=flags,
+        deadline_at=dl_at,
+        deadline_label=dl_label,
     )

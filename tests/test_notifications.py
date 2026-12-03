@@ -2,7 +2,7 @@ import _support
 
 import json
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -342,6 +342,75 @@ class DailyDigestTests(unittest.TestCase):
         self.assertEqual(count, 1)
         send_msg.assert_called_once()
         self.assertEqual(len(self.store.pending_notification_jobs()), 0)
+
+    def test_displays_posted_date_and_deadline_countdown_and_sorts_fresh_first(self):
+        fresh_store = Store(Path(self.temp.name) / "fresh.sqlite3")
+        try:
+            ref = datetime(2026, 11, 30, 1, 0, tzinfo=timezone.utc)
+            fresh_store.record_success(
+                Board("greenhouse", "acme", "Acme"),
+                [
+                    Job(
+                        provider="greenhouse",
+                        board_slug="acme",
+                        source_id="older-1",
+                        company="Acme",
+                        title="Junior Python Backend Engineer (Older)",
+                        location="Ho Chi Minh City",
+                        remote=False,
+                        job_url="https://careers.example.com/jobs/older",
+                        posted_at=ref - timedelta(days=5),
+                        description="Python SQL REST API testing",
+                    ),
+                    Job(
+                        provider="greenhouse",
+                        board_slug="acme",
+                        source_id="fresh-1",
+                        company="Acme",
+                        title="Junior Python Backend Engineer (Fresh)",
+                        location="Ho Chi Minh City",
+                        remote=False,
+                        job_url="https://careers.example.com/jobs/fresh",
+                        posted_at=ref,
+                        description="Python SQL REST API testing. Deadline: 05/12/2026.",
+                    ),
+                    Job(
+                        provider="greenhouse",
+                        board_slug="acme",
+                        source_id="t2-1",
+                        company="Beta",
+                        title="Software Engineer",
+                        location="Ho Chi Minh City",
+                        remote=False,
+                        job_url="https://careers.example.com/jobs/t2",
+                        posted_at=ref - timedelta(days=2),
+                        description="Python SQL REST API. Hạn nộp: 03/12/2026.",
+                    ),
+                ],
+            )
+            with patch("job_radar.notifications.send_telegram") as send_msg:
+                sent, count = send_daily_digest(
+                    fresh_store,
+                    self.profile,
+                    "bot-token",
+                    "chat-id",
+                    now=ref,
+                    mode="on-new",
+                )
+            self.assertTrue(sent)
+            self.assertEqual(count, 3)
+            message = send_msg.call_args.args[2]
+            self.assertLess(
+                message.index("Junior Python Backend Engineer (Fresh)"),
+                message.index("Junior Python Backend Engineer (Older)"),
+            )
+            self.assertIn("📅 Hôm nay", message)
+            self.assertIn("📅 5d ago", message)
+            self.assertIn("📅 2d ago", message)
+            self.assertIn("⏳ Còn 5 ngày (hạn 05/12)", message)
+            self.assertIn("⏳ Còn 3 ngày (hạn 03/12)", message)
+        finally:
+            fresh_store.close()
 
 
 if __name__ == "__main__":

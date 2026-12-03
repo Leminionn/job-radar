@@ -100,6 +100,11 @@ def load_profile(path: Path) -> dict[str, Any]:
     if isinstance(max_min_years, bool) or not isinstance(max_min_years, int) or max_min_years < 0:
         raise ConfigError("profile.max_min_years must be a non-negative integer")
     profile["max_min_years"] = max_min_years
+    for key, default in (("max_age_days_board", 21), ("max_age_days_university", 30)):
+        val = profile.get(key, default)
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or val < 0:
+            raise ConfigError(f"profile.{key} must be a non-negative number")
+        profile[key] = val
     return profile
 
 

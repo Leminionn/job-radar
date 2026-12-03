@@ -48,3 +48,5 @@ class FitResult:
     tier: str = "tier1"
     experience_label: str = ""
     flags: list[str] = field(default_factory=list)
+    deadline_at: str | None = None
+    deadline_label: str = ""

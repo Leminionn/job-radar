@@ -3,7 +3,7 @@ import _support
 import sqlite3
 import subprocess
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -154,6 +154,7 @@ class StorageTests(unittest.TestCase):
         self.assertIn("[Apply](<https://careers.example.com/jobs/1/apply>)", output)
 
     def test_report_renders_tiers_highlights_excluded_experience_and_manual_links(self):
+        future_deadline = (datetime.now(timezone.utc) + timedelta(days=5)).date().isoformat()
         self.store.record_success(
             self.board,
             [
@@ -166,6 +167,7 @@ class StorageTests(unittest.TestCase):
                     location="Ho Chi Minh City",
                     job_url="https://careers.example.com/jobs/t1",
                     description="Paid internship with chance to convert to full-time. Python SQL.",
+                    provenance={"deadline_at": future_deadline},
                 ),
                 Job(
                     provider="greenhouse",
@@ -187,9 +189,24 @@ class StorageTests(unittest.TestCase):
                     job_url="https://careers.example.com/jobs/exp",
                     description="Requires 4+ years of backend experience.",
                 ),
+                Job(
+                    provider="greenhouse",
+                    board_slug="acme",
+                    source_id="expired-1",
+                    company="Acme",
+                    title="Backend Intern (Expired)",
+                    location="Ho Chi Minh City",
+                    job_url="https://careers.example.com/jobs/expired-1",
+                    description="Python SQL.",
+                    provenance={"deadline_at": "2020-01-01"},
+                ),
             ],
         )
         output = render_report(self.store, load_test_profile())
+        self.assertIn("1 Expired/Old", output)
+        self.assertIn("| Fit | Exp | Deadline |", output)
+        self.assertIn("⏳ Còn ", output)
+        self.assertNotIn("Backend Intern (Expired)", output)
         self.assertIn("## Priority highlights", output)
         self.assertIn("💰 có lương", output)
         self.assertIn("🎯 chuyển chính thức", output)

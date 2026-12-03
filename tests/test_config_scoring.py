@@ -6,7 +6,7 @@ except ImportError:
 import json
 import os
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
@@ -22,6 +22,8 @@ class ConfigTests(unittest.TestCase):
         profile = load_profile(_support.ROOT / "config" / "profile.example.json")
         self.assertTrue(profile["skills"])
         self.assertEqual(profile["max_min_years"], 2)
+        self.assertEqual(profile["max_age_days_board"], 21)
+        self.assertEqual(profile["max_age_days_university"], 30)
         self.assertEqual(profile["soft_exclude_levels"], [])
         boards = load_boards(_support.ROOT / "config" / "boards.example.json")
         self.assertEqual(boards[0].provider, "greenhouse")
@@ -433,6 +435,63 @@ class ScoringTests(unittest.TestCase):
             location="Hà Nội", posted_at=self.now,
         )
         self.assertEqual(score_job(hanoi_only, profile, self.now).disposition, "excluded")
+
+    def test_deadline_and_source_aware_expiry_rules(self):
+        now = datetime(2026, 12, 3, 5, 0, tzinfo=timezone.utc)  # 12:00 ICT on 2026-12-03
+
+        expired_jd = Job(
+            "uit_forum", "uit", "exp-1", "Co", "Backend Intern",
+            location="Ho Chi Minh City", posted_at=now - timedelta(days=5),
+            description="Python SQL. Hạn nộp: 01/12/2026",
+        )
+        r_exp_jd = score_job(expired_jd, self.profile, now)
+        self.assertEqual(r_exp_jd.disposition, "expired")
+        self.assertEqual(r_exp_jd.tier, "excluded")
+        self.assertEqual(r_exp_jd.deadline_at, "2026-12-01")
+        self.assertEqual(r_exp_jd.deadline_label, "ĐÃ HẾT HẠN (01/12)")
+
+        expired_prov = Job(
+            "oracle_cloud", "CX_3", "exp-2", "ELCA", "Junior Backend Engineer",
+            location="Ho Chi Minh City", posted_at=now - timedelta(days=2),
+            provenance={"deadline_at": "2026-12-02"},
+        )
+        r_exp_prov = score_job(expired_prov, self.profile, now)
+        self.assertEqual(r_exp_prov.disposition, "expired")
+        self.assertEqual(r_exp_prov.deadline_at, "2026-12-02")
+
+        old_board = Job(
+            "vietnamworks", "vnw", "exp-3", "Co", "Junior Backend Engineer",
+            location="Ho Chi Minh City", posted_at=now - timedelta(days=22),
+            description="Python SQL",
+        )
+        self.assertEqual(score_job(old_board, self.profile, now).disposition, "expired")
+
+        old_uni = Job(
+            "uit_forum", "uit", "exp-4", "Co", "Backend Intern",
+            location="Ho Chi Minh City", posted_at=now - timedelta(days=31),
+            description="Python SQL",
+        )
+        self.assertEqual(score_job(old_uni, self.profile, now).disposition, "expired")
+
+        old_uni_future_deadline = Job(
+            "uit_forum", "uit", "keep-1", "TMA", "TMA Batch 54 Backend Intern",
+            location="Ho Chi Minh City", posted_at=now - timedelta(days=35),
+            description="Python SQL. Deadline: 2026-12-10",
+        )
+        r_future = score_job(old_uni_future_deadline, self.profile, now)
+        self.assertEqual(r_future.disposition, "matched")
+        self.assertEqual(r_future.tier, "tier1")
+        self.assertEqual(r_future.deadline_at, "2026-12-10")
+        self.assertEqual(r_future.deadline_label, "⏳ Còn 7 ngày (hạn 10/12)")
+
+        old_live_ats = Job(
+            "smartrecruiters", "BoschGroup", "keep-2", "Bosch", "Software Engineer Intern",
+            location="Ho Chi Minh City", posted_at=now - timedelta(days=190),
+            description="Python SQL",
+        )
+        r_ats = score_job(old_live_ats, self.profile, now)
+        self.assertEqual(r_ats.disposition, "matched")
+        self.assertEqual(r_ats.tier, "tier1")
 
 
 if __name__ == "__main__":

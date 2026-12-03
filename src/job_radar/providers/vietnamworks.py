@@ -61,6 +61,9 @@ def parse_jobs(payload: Any, board: Board) -> list[Job]:
         level_hint = level_hint_from_vi(item.get("jobLevelVI"))
         if level_hint:
             provenance["level_hint"] = level_hint
+        exp_dt = parse_datetime(item.get("expiredOn"))
+        if exp_dt is not None:
+            provenance["deadline_at"] = exp_dt.date().isoformat()
 
         jobs.append(
             Job(
