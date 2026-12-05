@@ -122,7 +122,12 @@ def fetch(
         }
         url = f"{API_URL}?{urlencode(params)}"
         try:
-            payload = request_fn(url, HOSTS, max_bytes=MAX_BOARD_RESPONSE_BYTES)
+            payload = request_fn(
+                url,
+                HOSTS,
+                headers={"Referer": "https://topdev.vn/", "Origin": "https://topdev.vn"},
+                max_bytes=MAX_BOARD_RESPONSE_BYTES,
+            )
             page_jobs = parse_jobs(payload, board)
         except (FetchError, ValueError) as exc:
             errors.append(f"{query}: {exc}")

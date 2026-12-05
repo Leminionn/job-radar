@@ -13,7 +13,7 @@ class FetchError(RuntimeError):
     pass
 
 
-MAX_BOARD_RESPONSE_BYTES = 8_000_000
+MAX_BOARD_RESPONSE_BYTES = 20_000_000
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):

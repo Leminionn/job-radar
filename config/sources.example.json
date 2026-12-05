@@ -187,6 +187,7 @@
       "provider": "topdev",
       "slug": "topdev",
       "company": "TopDev (HCMC)",
+      "optional": true,
       "region_id": 79,
       "queries": [
         "java",

@@ -154,8 +154,9 @@ class TopDevProviderTests(unittest.TestCase):
     def test_fetch_isolates_single_query_error_and_dedupes(self):
         board = Board("topdev", "topdev", "TopDev", options={"queries": ["java", "dotnet"]})
 
-        def fake_request(url, allowed_hosts, max_bytes=None):
+        def fake_request(url, allowed_hosts, headers=None, max_bytes=None):
             self.assertEqual(allowed_hosts, {"api.topdev.vn"})
+            self.assertEqual(headers, {"Referer": "https://topdev.vn/", "Origin": "https://topdev.vn"})
             self.assertIn("region_ids=79", url)
             if "keyword=java" in url:
                 raise FetchError("HTTP 503")
