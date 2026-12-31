@@ -93,7 +93,7 @@ def fetch(
     city_id = str(board.options.get("city_id", 29))
     it_group_id = str(board.options.get("it_group_id", 5))
     max_pages = max(1, int(board.options.get("max_pages", 4)))
-    max_days = board.options.get("max_days", 14)
+    max_days = board.options.get("max_days")
     cutoff = (
         datetime.now(timezone.utc) - timedelta(days=int(max_days))
         if max_days is not None

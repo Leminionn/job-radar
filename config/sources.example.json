@@ -181,7 +181,7 @@
       "slug": "vietnamworks",
       "company": "VietnamWorks (IT HCMC)",
       "city_id": 29,
-      "max_pages": 4
+      "max_pages": 10
     },
     {
       "provider": "topdev",
@@ -229,6 +229,20 @@
       "slug": "ybox",
       "company": "Ybox.vn",
       "optional": true
+    },
+    {
+      "provider": "jobspy",
+      "slug": "indeed",
+      "company": "Indeed (HCMC)",
+      "optional": true,
+      "country_indeed": "Vietnam",
+      "location": "Ho Chi Minh City, Vietnam",
+      "queries": [
+        "(intern OR internship OR fresher OR junior OR trainee OR \"thực tập\") (developer OR \"software engineer\" OR backend OR frontend OR fullstack OR java OR \".net\" OR \"lập trình\")",
+        "(developer OR \"software engineer\" OR backend OR frontend OR fullstack OR java OR \".net\" OR \"lập trình\")"
+      ],
+      "hours_old": 504,
+      "results_wanted": 100
     }
   ],
   "universities": [
@@ -252,7 +266,6 @@
     "enabled": true,
     "optional": true,
     "sites": [
-      "indeed",
       "linkedin",
       "google"
     ],

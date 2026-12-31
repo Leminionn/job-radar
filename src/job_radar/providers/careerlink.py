@@ -15,6 +15,8 @@ SEARCH_URL = "https://www.careerlink.vn/tim-viec-lam-tai/ho-chi-minh/HCM"
 DEFAULT_QUERIES = ["java", "backend", "lập trình viên", "thực tập IT", "fresher IT"]
 
 _ROW_SPLIT_RE = re.compile(r'data-testid=["\']job-result-row["\']')
+_ANCHOR_RE = re.compile(r"<a\b[^>]*>", re.I)
+_NEW_TAB_BUTTON = "job-row-new-tab"
 _LINK_RE = re.compile(
     r'title=["\']([^"\']*)["\'][^>]*href=["\'](/tim-viec-lam/[^"\']+/(\d+))["\']'
     r'|href=["\'](/tim-viec-lam/[^"\']+/(\d+))["\'][^>]*title=["\']([^"\']*)["\']'
@@ -27,12 +29,23 @@ def _clean_attr(value: str | None) -> str:
     return re.sub(r"\s+", " ", unescape(value or "")).strip()
 
 
+def _find_title_link(row: str) -> re.Match[str] | None:
+    """Return the job title link, skipping the "open in new tab" button that points to the same job."""
+    for anchor in _ANCHOR_RE.findall(row):
+        if _NEW_TAB_BUTTON in anchor:
+            continue
+        match = _LINK_RE.search(anchor)
+        if match:
+            return match
+    return None
+
+
 def parse_jobs(html_text: str, board: Board) -> list[Job]:
     """Parse CareerLink search results HTML into Job instances."""
     rows = _ROW_SPLIT_RE.split(html_text)[1:]
     jobs: list[Job] = []
     for row in rows:
-        link_match = _LINK_RE.search(row)
+        link_match = _find_title_link(row)
         time_match = _TIME_RE.search(row)
         if not (link_match and time_match):
             continue

@@ -9,7 +9,7 @@ import json
 import sys
 import unittest
 import urllib.error
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pandas as pd
@@ -118,6 +118,25 @@ class VietnamWorksProviderTests(unittest.TestCase):
         self.assertIn({"field": "groupJobFunctionsV3.groupJobFunctionV3Id", "value": "5"}, filters)
         self.assertEqual(len(jobs), 100)
 
+    def test_fetch_keeps_still_open_jobs_approved_weeks_ago(self):
+        board = Board("vietnamworks", "vietnamworks", "VietnamWorks")
+        now = datetime.now(timezone.utc)
+        payload = {
+            "data": [
+                {
+                    "jobId": 201,
+                    "jobTitle": "Java Fresher",
+                    "companyName": "Acme",
+                    "approvedOn": (now - timedelta(days=25)).isoformat(),
+                    "expiredOn": (now + timedelta(days=5)).isoformat(),
+                }
+            ]
+        }
+
+        jobs = vietnamworks.fetch(board, request_fn=lambda *_a, **_k: payload, sleep=lambda _s: None)
+
+        self.assertEqual([job.source_id for job in jobs], ["201"])
+
 
 class TopDevProviderTests(unittest.TestCase):
     def test_parse_experiences_str_variants(self):
@@ -222,6 +241,28 @@ class CareerLinkProviderTests(unittest.TestCase):
         self.assertEqual(jobs[0].company, "VinaSoft")
         self.assertEqual(jobs[0].job_url, "https://www.careerlink.vn/tim-viec-lam/java-intern/777888")
 
+    def test_parse_jobs_skips_open_in_new_tab_button_title(self):
+        board = Board("careerlink", "careerlink", "CareerLink")
+        html = """
+        <div data-testid="job-results">
+          <div data-testid="job-result-row">
+            <a aria-label="Mở trong tab mới" class="icon" data-testid="job-row-new-tab"
+               href="/tim-viec-lam/junior-java-developer/3716132" rel="noopener" target="_blank"
+               title="Mở trong tab mới"><svg></svg></a>
+            <a class="name" rel="noopener" target="_blank" title="Junior Java Developer"
+               data-split-view-job="3716132" href="/tim-viec-lam/junior-java-developer/3716132">Junior Java Developer</a>
+            <time dateTime="2026-12-31T07:30:00Z"></time>
+          </div>
+        </div>
+        """
+
+        jobs = careerlink.parse_jobs(html, board)
+
+        self.assertEqual(
+            [(job.source_id, job.title) for job in jobs],
+            [("3716132", "Junior Java Developer")],
+        )
+
     def test_fetch_stops_when_throttled_empty_shell(self):
         board = Board("careerlink", "careerlink", "CareerLink", options={"queries": ["java", "backend"]})
         calls = []
@@ -311,6 +352,68 @@ class YboxProviderTests(unittest.TestCase):
         board = Board("ybox", "ybox", "Ybox")
         with self.assertRaisesRegex(ValueError, "__INITIAL_STATE__"):
             ybox.parse_jobs("<html><body>Blocked</body></html>", board)
+
+    @staticmethod
+    def _nextjs_page(*chunks):
+        scripts = "".join(
+            f"<script>self.__next_f.push([1,{json.dumps(chunk, ensure_ascii=False)}])</script>"
+            for chunk in chunks
+        )
+        return f"<html><body>{scripts}</body></html>"
+
+    def test_parse_jobs_reads_nextjs_posts_split_across_chunks(self):
+        board = Board("ybox", "ybox", "Ybox")
+        java_post = (
+            '{"_id":"6b362e91d670c48e393d42ef","title":"[HCM] FPT Software Tuyển Dụng Java Intern \\"2027\\"",'
+            '"link":null,"publishedAt":"2026-12-31T03:10:00.000Z",'
+            '"publisher":{"_id":"68d257273a93590e7f09a99e","username":"hr"}}'
+        )
+        backend_post = (
+            '{"_id":"6b335456b815e09716f16514","title":"[HN] Công Ty Viettel Tuyển Backend Fresher",'
+            '"publishedAt":"2026-12-30T03:10:00.000Z"}'
+        )
+        payload = (
+            f'5:["$","$L1f",null,{{"NewestPosts":{{"edges":[{java_post},{backend_post}]}},'
+            f'"HighlightPosts":{{"edges":[{java_post}]}}}}]\n'
+        )
+        cut = payload.index("Java Intern")
+
+        jobs = ybox.parse_jobs(self._nextjs_page(payload[:cut], payload[cut:]), board)
+
+        self.assertEqual(
+            [(job.source_id, job.title, job.company, job.location) for job in jobs],
+            [
+                (
+                    "6b362e91d670c48e393d42ef",
+                    '[HCM] FPT Software Tuyển Dụng Java Intern "2027"',
+                    "FPT Software",
+                    "Ho Chi Minh City",
+                ),
+                (
+                    "6b335456b815e09716f16514",
+                    "[HN] Công Ty Viettel Tuyển Backend Fresher",
+                    "Công Ty Viettel",
+                    "Hanoi",
+                ),
+            ],
+        )
+        self.assertEqual(jobs[0].posted_at, datetime(2026, 12, 31, 3, 10, tzinfo=timezone.utc))
+
+    def test_nextjs_promoted_post_date_string_is_parsed(self):
+        board = Board("ybox", "ybox", "Ybox")
+        payload = (
+            '5:[{"_id":"6b335456b815e09716f16514","title":"[HCM] Honda Tuyển Dụng IT Fresher",'
+            '"publishedAt":"Tue Dec 29 2026 13:33:58 GMT+0700 (Indochina Time)"}]\n'
+        )
+
+        jobs = ybox.parse_jobs(self._nextjs_page(payload), board)
+
+        self.assertEqual(jobs[0].posted_at, datetime(2026, 12, 29, 6, 33, 58, tzinfo=timezone.utc))
+
+    def test_nextjs_page_without_posts_raises_value_error(self):
+        board = Board("ybox", "ybox", "Ybox")
+        with self.assertRaisesRegex(ValueError, "no posts"):
+            ybox.parse_jobs(self._nextjs_page('0:{"buildId":"abc"}\n'), board)
 
 
 class UniversitiesProviderTests(unittest.TestCase):

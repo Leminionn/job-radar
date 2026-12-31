@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from job_radar.http import MAX_BOARD_RESPONSE_BYTES, request_text
@@ -12,6 +13,9 @@ from job_radar.providers.common import parse_datetime, plain_text
 
 HOSTS = {"ybox.vn"}
 DEFAULT_URL = "https://ybox.vn/tuyen-dung"
+
+_NEXTJS_CHUNK_RE = re.compile(r'self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)')
+_POST_START_RE = re.compile(r'\{"_id":"[0-9a-f]{24}"')
 
 _COMPANY_BRACKET_RE = re.compile(r"\]\s*([^\]]+?)\s*Tuyển(?:\s+Dụng)?\b", re.I)
 _COMPANY_CONG_TY_RE = re.compile(
@@ -73,8 +77,36 @@ def _infer_location(title: str) -> str:
     return "Vietnam"
 
 
-def parse_jobs(html_text: str, board: Board) -> list[Job]:
-    """Extract window.__INITIAL_STATE__ posts (Newest/Highlight/Selective) from Ybox HTML."""
+def _parse_published_at(value: Any) -> datetime | None:
+    """Parse ISO timestamps and the JavaScript Date strings Ybox uses on promoted posts."""
+    parsed = parse_datetime(value)
+    if parsed is not None or not isinstance(value, str):
+        return parsed
+    try:
+        return datetime.strptime(value.split(" (")[0], "%a %b %d %Y %H:%M:%S GMT%z")
+    except ValueError:
+        return None
+
+
+def _nextjs_posts(html_text: str) -> list[dict[str, Any]]:
+    """Collect posts from the Next.js payload, which arrives as JSON strings split at any point."""
+    payload = "".join(json.loads(chunk) for chunk in _NEXTJS_CHUNK_RE.findall(html_text))
+    decoder = json.JSONDecoder()
+    posts: list[dict[str, Any]] = []
+    for match in _POST_START_RE.finditer(payload):
+        try:
+            post, _ = decoder.raw_decode(payload, match.start())
+        except json.JSONDecodeError:
+            continue
+        if post.get("title") and post.get("publishedAt"):
+            posts.append(post)
+    if not posts:
+        raise ValueError("Ybox Next.js page contains no posts")
+    return posts
+
+
+def _initial_state_posts(html_text: str) -> list[Any]:
+    """Collect Newest/Highlight/Selective posts from the older window.__INITIAL_STATE__ page."""
     state_idx = html_text.find("window.__INITIAL_STATE__")
     if state_idx == -1:
         raise ValueError("Ybox page is missing window.__INITIAL_STATE__")
@@ -97,10 +129,16 @@ def parse_jobs(html_text: str, board: Board) -> list[Job]:
         bucket_obj = initial_posts.get(bucket)
         if isinstance(bucket_obj, dict) and isinstance(bucket_obj.get("edges"), list):
             all_edges.extend(bucket_obj["edges"])
+    return all_edges
+
+
+def parse_jobs(html_text: str, board: Board) -> list[Job]:
+    """Parse Ybox recruitment posts from the current Next.js page or the older state page."""
+    posts = _nextjs_posts(html_text) if "self.__next_f" in html_text else _initial_state_posts(html_text)
 
     jobs: list[Job] = []
     seen_ids: set[str] = set()
-    for post in all_edges:
+    for post in posts:
         if not isinstance(post, dict):
             continue
         raw_id = post.get("_id")
@@ -124,7 +162,7 @@ def parse_jobs(html_text: str, board: Board) -> list[Job]:
                 location=_infer_location(title),
                 job_url=job_url,
                 apply_url=job_url,
-                posted_at=parse_datetime(post.get("publishedAt")),
+                posted_at=_parse_published_at(post.get("publishedAt")),
                 description=description,
                 provenance={
                     "provider": "ybox",
